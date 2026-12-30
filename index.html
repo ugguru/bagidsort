@@ -98,9 +98,15 @@ function show(found,unread){
       const box=add(row,'input');box.type='text';box.value=id;box.setAttribute('aria-label',type+' bag ID');
       const b=add(row,'button','Copy');
       b.onclick=async()=>{
-        box.select();
+        document.activeElement.blur();
         try{await navigator.clipboard.writeText(box.value)}
-        catch(e){if(!document.execCommand('copy')){b.textContent='Hold to copy';return}}
+        catch(e){
+          // readonly keeps the keyboard closed
+          const t=add(document.body,'textarea');t.value=box.value;t.readOnly=true;t.style.cssText='position:fixed;top:0;opacity:0';
+          t.focus({preventScroll:true});t.setSelectionRange(0,t.value.length);
+          const ok=document.execCommand('copy');t.remove();
+          if(!ok){b.textContent='Hold to copy';return}
+        }
         row.classList.add('done');b.textContent='Copied';
       };
     });
