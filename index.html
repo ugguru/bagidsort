@@ -44,12 +44,19 @@ $('files').onchange=async e=>{
   const found=new Map(),unread=[];
   let worker;
   try{
+    $('msg').textContent='Opening screenshots...';
+    let images;
+    try{
+      images=await Promise.all(files.map(async f=>new Blob([await f.arrayBuffer()],{type:f.type})));
+    }catch(x){
+      throw new Error('Your phone did not let the page open an image. Save it to the phone, then choose it from Files or Downloads.');
+    }
     $('msg').textContent='Starting the reader...';
     if(!window.Tesseract)throw new Error('The text reader script did not load');
     worker=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status!=='recognizing text')$('msg').textContent=m.status+' '+Math.round((m.progress||0)*100)+'%'}});
     for(let i=0;i<files.length;i++){
       $('msg').textContent='Reading screenshot '+(i+1)+' of '+files.length+'...';
-      const {data}=await worker.recognize(files[i]);
+      const {data}=await worker.recognize(images[i]);
       for(const line of data.text.split('\n'))parse(line,found,unread);
     }
     show(found,unread);
