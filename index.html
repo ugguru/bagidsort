@@ -6,19 +6,19 @@
 <title>Bag ID Sorter</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:16px;font:16px system-ui,sans-serif;background:linear-gradient(135deg,#1e1b4b,#4338ca 55%,#0e7490);color:#111827}
-main{width:100%;max-width:32rem;background:#fff;border-radius:20px;padding:24px 16px;box-shadow:0 20px 50px #0006}
+body{margin:0;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:16px;font:16px system-ui,sans-serif;background:#0b0d12;color:#ece8df;color-scheme:dark}
+main{width:100%;max-width:32rem;background:#14171f;border:1px solid #2a2f3b;border-radius:20px;padding:24px 16px;box-shadow:0 20px 50px #0006}
 h1{margin:0;text-align:center}main>p{text-align:center;overflow-wrap:anywhere}
 #files{position:absolute;opacity:0;width:1px;height:1px}
-.upload{display:block;text-align:center;padding:28px 16px;border:2px dashed #6366f1;border-radius:16px;background:#eef2ff;color:#3730a3;font-weight:700;font-size:1.15rem;cursor:pointer}
-#files:focus-visible+.upload{outline:3px solid #f59e0b}
+.upload{display:block;text-align:center;padding:28px 16px;border:1px solid #c9a86a;border-radius:16px;background:linear-gradient(135deg,#1d212b,#262019);color:#e3c78f;font-weight:700;font-size:1.15rem;cursor:pointer}
+#files:focus-visible+.upload{outline:3px solid #e3c78f}
 #files:disabled+.upload{opacity:.5}
-h2{margin:24px 0 4px}h3{font-size:.9rem;margin:12px 0 6px}
-.row{display:flex;gap:8px;margin-bottom:8px;padding:8px;border-radius:14px;background:var(--c)}
-input[type=text]{flex:1;min-width:0;font:600 15px monospace;padding:12px 8px;border:0;border-radius:8px;background:#fff;color:#111827}
-button{font:700 1rem system-ui,sans-serif;padding:0 14px;border:0;border-radius:8px;background:#111827;color:#fff;cursor:pointer}
+h1,h2{color:#e3c78f}h2{margin:24px 0 4px}h3{font-size:.9rem;margin:12px 0 6px}
+.row{display:flex;gap:8px;margin-bottom:8px;padding:8px;border-radius:14px;background:#1b1f29;border:1px solid #2a2f3b}
+input[type=text]{flex:1;min-width:0;font:600 15px monospace;padding:12px 8px;border:0;border-radius:8px;background:#0f1218;color:#ece8df}
+button{font:700 1rem system-ui,sans-serif;padding:0 14px;border:0;border-radius:8px;background:#c9a86a;color:#14171f;cursor:pointer}
 .done{opacity:.5}
-.warn{outline:4px dashed #dc2626}
+.warn{outline:2px dashed #e5736b}
 #msg{font-weight:600}
 </style>
 </head>
@@ -35,7 +35,6 @@ button{font:700 1rem system-ui,sans-serif;padding:0 14px;border:0;border-radius:
 <script>
 const $=id=>document.getElementById(id);
 const ORDER=['B1','B2','B3','B4','B5','B6','ZONAL','NAT_ECO'];
-const COLORS={B1:'#fca5a5',B2:'#93c5fd',B3:'#86efac',B4:'#fcd34d',B5:'#c4b5fd',B6:'#f9a8d4',ZONAL:'#5eead4',NAT_ECO:'#fdba74'};
 const add=(parent,tag,text='')=>{const e=document.createElement(tag);e.textContent=text;parent.appendChild(e);return e};
 
 $('files').onchange=async e=>{
@@ -87,7 +86,7 @@ function show(found,unread){
     const usual=Object.keys(n).sort((a,b)=>n[b]-n[a])[0];
     ids.forEach((id,i)=>{
       if(i%5===0)add(out,'h3','Set '+(i/5+1)+': enter these '+Math.min(5,ids.length-i)+', then stop');
-      const row=add(out,'div');row.className='row';row.style.setProperty('--c',COLORS[type]);
+      const row=add(out,'div');row.className='row';
       if(shape(id)!==usual){row.classList.add('warn');add(out,'small','Check the ID above in your app.')}
       const box=add(row,'input');box.type='text';box.value=id;box.setAttribute('aria-label',type+' bag ID');
       const b=add(row,'button','Copy');
