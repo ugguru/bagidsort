@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bag ID Sorter</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:16px;font:16px system-ui,sans-serif;background:#0b0d12;color:#ece8df;color-scheme:dark}
+main{width:100%;max-width:32rem;background:#14171f;border:1px solid #2a2f3b;border-radius:20px;padding:24px 16px;box-shadow:0 20px 50px #0006}
+h1{margin:0;text-align:center}main>p{text-align:center;overflow-wrap:anywhere}
+#files{position:absolute;opacity:0;width:1px;height:1px}
+.upload{display:block;text-align:center;padding:28px 16px;border:1px solid #c9a86a;border-radius:16px;background:linear-gradient(135deg,#1d212b,#262019);color:#e3c78f;font-weight:700;font-size:1.15rem;cursor:pointer}
+#files:focus-visible+.upload{outline:3px solid #e3c78f}
+#files:disabled+.upload{opacity:.5}
+h1,h2{color:#e3c78f}h2{margin:24px 0 4px}h3{font-size:.9rem;margin:12px 0 6px}
+.row{display:flex;gap:8px;margin-bottom:8px;padding:8px;border-radius:14px;background:#1b1f29;border:1px solid #2a2f3b}
+input[type=text]{flex:1;min-width:0;font:600 15px monospace;padding:12px 8px;border:0;border-radius:8px;background:#0f1218;color:#ece8df}
+button{font:700 1rem system-ui,sans-serif;padding:0 14px;border:0;border-radius:8px;background:#c9a86a;color:#14171f;cursor:pointer}
+.done{opacity:.5}
+.warn{outline:2px dashed #e5736b}
+#msg{font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>Bag ID Sorter</h1>
+<p>Choose all the screenshots of one tripsheet together.</p>
+<input type="file" id="files" accept="image/*" multiple>
+<label class="upload" for="files">📷 Tap to upload screenshots</label>
+<p id="msg" aria-live="polite"></p>
+<div id="out"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const ORDER=['B1','B2','B3','B4','B5','B6','ZONAL','NAT_ECO'];
+const add=(parent,tag,text='')=>{const e=document.createElement(tag);e.textContent=text;parent.appendChild(e);return e};
+
+$('files').onchange=async e=>{
+  const files=[...e.target.files];
+  if(!files.length)return;
+  e.target.disabled=true;$('out').textContent='';
+  const found=new Map(),unread=[];
+  let worker;
+  try{
+    $('msg').textContent='Starting the reader...';
+    if(!window.Tesseract)throw new Error('The text reader script did not load');
+    worker=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status!=='recognizing text')$('msg').textContent=m.status+' '+Math.round((m.progress||0)*100)+'%'}});
+    for(let i=0;i<files.length;i++){
+      $('msg').textContent='Reading screenshot '+(i+1)+' of '+files.length+'...';
+      const {data}=await worker.recognize(files[i]);
+      for(const line of data.text.split('\n'))parse(line,found,unread);
+    }
+    show(found,unread);
+  }catch(err){
+    $('msg').textContent='Could not read the screenshots. Error: '+(err&&err.message||err);
+  }finally{
+    if(worker)await worker.terminate();
+    e.target.disabled=false;e.target.value='';
+  }
+};
+
+function parse(line,found,unread){
+  const t=line.toUpperCase().replace(/[—–_]/g,'-').replace(/\s*-\s*/g,'-');
+  if(!/PH-/.test(t))return;
+  const m=t.match(/PH-(B[1-6]|Z[O0]|NE)-(?:([A-Z0-9]+)-)?(\d{5,8})/);
+  if(!m){unread.push(line);return}
+  const code=m[1]==='Z0'?'ZO':m[1];
+  const type=code==='ZO'?'ZONAL':code==='NE'?'NAT_ECO':code;
+  const id=['PH',code,m[2],m[3]].filter(Boolean).join('-');
+  found.set(id,type);
+}
+
+// An ID is suspect if its middle part or number length differs from most of its type
+const shape=id=>{const p=id.split('-');return p.slice(2,-1).join()+':'+p[p.length-1].length};
+
+function show(found,unread){
+  const out=$('out');
+  $('msg').textContent=found.size?found.size+' bags found. Compare the total with your app.':'No bag IDs found.';
+  for(const type of ORDER){
+    const ids=[...found].filter(x=>x[1]===type).map(x=>x[0]).sort((a,b)=>a.split('-').pop()-b.split('-').pop());
+    if(!ids.length)continue;
+    add(out,'h2',type+' ('+ids.length+')');
+    const n={};ids.forEach(id=>n[shape(id)]=(n[shape(id)]||0)+1);
+    const usual=Object.keys(n).sort((a,b)=>n[b]-n[a])[0];
+    ids.forEach((id,i)=>{
+      if(i%5===0)add(out,'h3','Set '+(i/5+1)+': enter these '+Math.min(5,ids.length-i)+', then stop');
+      const row=add(out,'div');row.className='row';
+      if(shape(id)!==usual){row.classList.add('warn');add(out,'small','Check the ID above in your app.')}
+      const box=add(row,'input');box.type='text';box.value=id;box.setAttribute('aria-label',type+' bag ID');
+      const b=add(row,'button','Copy');
+      b.onclick=async()=>{
+        box.select();
+        try{await navigator.clipboard.writeText(box.value)}
+        catch(e){if(!document.execCommand('copy')){b.textContent='Hold to copy';return}}
+        row.classList.add('done');b.textContent='Copied';
+      };
+    });
+  }
+  if(unread.length){
+    add(out,'h2','Could not read these lines');
+    unread.forEach(l=>add(out,'p',l));
+  }
+}
+</script>
+</body>
+</html>
