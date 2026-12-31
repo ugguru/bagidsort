@@ -23,14 +23,8 @@ button.plain{background:none;color:#e3c78f;border:1px solid #2a2f3b;font-size:.9
 <body>
 <main>
 <h1>Shipment Barcodes</h1>
-<section id="setup" hidden>
-<p>Enter your team code, then tap your name.</p>
-<input id="code" placeholder="Team code (letters and numbers)" autocapitalize="none" autocomplete="off">
-<div id="who"></div>
-</section>
-<div id="app" hidden>
-<p id="hello"></p>
-<button id="change" class="plain">Not you? Change name</button>
+<div id="app">
+<input id="code" placeholder="Team code (6+ letters or numbers)" aria-label="Team code" autocapitalize="none" autocomplete="off">
 <p>Choose screenshots, or type tracking IDs, one on each line.</p>
 <input type="file" id="files" accept="image/*" multiple hidden>
 <label class="upload" for="files">📷 Tap to upload screenshots</label>
@@ -39,7 +33,6 @@ button.plain{background:none;color:#e3c78f;border:1px solid #2a2f3b;font-size:.9
 <p id="msg" aria-live="polite"></p>
 <button id="send">Send barcodes</button>
 <button id="get">Retrieve barcodes</button>
-<div id="pick"></div>
 <p id="share" aria-live="polite"></p>
 <div id="out"></div>
 </div>
@@ -102,66 +95,47 @@ $('files').onchange=async e=>{
 
 // Paste your Firebase Realtime Database address between the quotes (no / at the end)
 const DB='https://barcode-e465a-default-rtdb.firebaseio.com';
-const NAMES=['Guru','Dwarakesh','Mohan','Abdul','Suresh'];
-let me='',team='';
-try{me=localStorage.getItem('me')||'';team=localStorage.getItem('team')||''}catch(e){}
-function screen(){
-  const ok=NAMES.includes(me)&&team;
-  $('setup').hidden=!!ok;$('app').hidden=!ok;$('hello').textContent='You are '+me;
-}
-function nameButtons(box,names,click){
-  box.textContent='';
-  for(const n of names){
-    const b=document.createElement('button');b.textContent=n;b.onclick=()=>click(n);box.appendChild(b);
-  }
-}
-nameButtons($('who'),NAMES,n=>{
-  const c=$('code').value.trim().toLowerCase();
-  if(!/^[a-z0-9]{6,}$/.test(c)){$('code').value='';$('code').placeholder='At least 6 letters or numbers';return}
-  me=n;team=c;
-  try{localStorage.setItem('me',me);localStorage.setItem('team',team)}catch(e){}
-  screen();
-});
-$('change').onclick=()=>{me='';$('pick').textContent=$('share').textContent='';screen()};
+let team='';
+try{team=localStorage.getItem('team')||''}catch(e){}
+$('code').value=team;
 
-async function call(to,from,method='GET',body){
-  const r=await fetch(DB+'/boxes/'+team+'/'+to+'/'+from+'.json',{method,cache:'no-store',body:body&&JSON.stringify(body)});
+async function call(method='GET',body){
+  const r=await fetch(DB+'/boxes/'+team+'.json',{method,cache:'no-store',body:body&&JSON.stringify(body)});
   if(!r.ok)throw new Error('Database error '+r.status);
   return r.json();
 }
-function choose(question,action){
-  if(!DB){$('share').textContent='Sharing is not set up yet: the database address is missing.';return}
-  $('share').textContent=question;
-  nameButtons($('pick'),NAMES.filter(n=>n!==me),async n=>{
-    $('pick').textContent='';$('share').textContent='Please wait...';
-    $('send').disabled=$('get').disabled=true;
-    try{await action(n)}catch(e){$('share').textContent='Failed. '+e.message}
-    $('send').disabled=$('get').disabled=false;
-  });
+async function run(action){
+  const c=$('code').value.trim().toLowerCase();
+  if(!/^[a-z0-9]{6,}$/.test(c)){$('share').textContent='Enter a team code of at least 6 letters or numbers.';return}
+  team=c;
+  try{localStorage.setItem('team',team)}catch(e){}
+  $('share').textContent='Please wait...';
+  $('send').disabled=$('get').disabled=true;
+  try{await action()}catch(e){$('share').textContent='Failed. '+e.message}
+  $('send').disabled=$('get').disabled=false;
 }
 $('send').onclick=()=>{
   const ids=$('ids').value.split('\n').map(x=>x.trim()).filter(Boolean);
   if(!ids.length){$('share').textContent='Add tracking IDs first.';return}
-  choose('Send to whom?',async to=>{
+  run(async()=>{
     // keep anything already waiting that was not yet retrieved
-    const old=await call(to,me);
-    const all=[...new Set([...(old?old.ids:[]),...ids])];
-    await call(to,me,'PUT',{ids:all,left:2});
-    $('share').textContent=ids.length+' IDs sent to '+to+'.';
+    const old=await call();
+    const all=[...new Set([...(old&&old.ids||[]),...ids])];
+    await call('PUT',{ids:all,left:2});
+    $('share').textContent=ids.length+' IDs sent.';
   });
 };
-$('get').onclick=()=>choose('Retrieve from whom?',async from=>{
+$('get').onclick=()=>run(async()=>{
   if(!window.JsBarcode)throw new Error('The barcode tool did not load. Reload the page.');
-  const box=await call(me,from);
-  if(!box){$('share').textContent='Nothing waiting from '+from+'.';return}
+  const box=await call();
+  if(!box||!box.ids){$('share').textContent='Nothing waiting for this team code.';return}
   const left=box.left-1;
-  if(left>0)await call(me,from,'PUT',{ids:box.ids,left});
-  else await call(me,from,'DELETE');
+  if(left>0)await call('PUT',{ids:box.ids,left});
+  else await call('DELETE');
   $('ids').value=box.ids.join('\n');
   $('go').onclick();
-  $('share').textContent=box.ids.length+' IDs from '+from+'. '+(left>0?'You can retrieve them 1 more time.':'Now deleted from storage.');
+  $('share').textContent=box.ids.length+' IDs retrieved. '+(left>0?'They can be retrieved 1 more time.':'Now deleted from storage.');
 });
-screen();
 </script>
 </body>
 </html>
