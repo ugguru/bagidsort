@@ -34,7 +34,7 @@ button{font:700 1rem system-ui,sans-serif;padding:0 14px;border:0;border-radius:
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const ORDER=['B1','B2','B3','B4','B5','B6','ZONAL','NAT_ECO'];
+const ORDER=['CJBCJB','MALGMH2','MALGMH3','CHECK THESE'];
 const add=(parent,tag,text='')=>{const e=document.createElement(tag);e.textContent=text;parent.appendChild(e);return e};
 
 $('files').onchange=async e=>{
@@ -74,7 +74,8 @@ function parse(line,found,unread){
   const m=t.match(/PH-(B[1-6]|Z[O0]|NE)-(?:([A-Z0-9]+)-)?(\d{5,8})/);
   if(!m){unread.push(line);return}
   const code=m[1]==='Z0'?'ZO':m[1];
-  const type=code==='ZO'?'ZONAL':code==='NE'?'NAT_ECO':code;
+  const mid=m[2]||'';
+  const type=mid.startsWith('CJ')?'CJBCJB':mid.startsWith('MAL')?(mid.endsWith('3')?'MALGMH3':'MALGMH2'):'CHECK THESE';
   const id=['PH',code,m[2],m[3]].filter(Boolean).join('-');
   found.set(id,type);
 }
