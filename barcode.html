@@ -118,10 +118,8 @@ $('send').onclick=()=>{
   const ids=$('ids').value.split('\n').map(x=>x.trim()).filter(Boolean);
   if(!ids.length){$('share').textContent='Add tracking IDs first.';return}
   run(async()=>{
-    // keep anything already waiting that was not yet retrieved
-    const old=await call();
-    const all=[...new Set([...(old&&old.ids||[]),...ids])];
-    await call('PUT',{ids:all,left:2});
+    // PUT replaces whatever the team code held before
+    await call('PUT',{ids:[...new Set(ids)],left:2});
     $('share').textContent=ids.length+' IDs sent.';
   });
 };
