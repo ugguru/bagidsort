@@ -24,7 +24,7 @@ button.plain{background:none;color:#e3c78f;border:1px solid #2a2f3b;font-size:.9
 <main>
 <h1>Shipment Barcodes</h1>
 <div id="app">
-<input id="code" placeholder="Team code (6+ letters or numbers)" aria-label="Team code" autocapitalize="none" autocomplete="off">
+<input id="code" placeholder="Team code (4+ letters or numbers)" aria-label="Team code" autocapitalize="none" autocomplete="off">
 <p>Choose screenshots, or type tracking IDs, one on each line.</p>
 <input type="file" id="files" accept="image/*" multiple hidden>
 <label class="upload" for="files">📷 Tap to upload screenshots</label>
@@ -106,7 +106,7 @@ async function call(method='GET',body){
 }
 async function run(action){
   const c=$('code').value.trim().toLowerCase();
-  if(!/^[a-z0-9]{6,}$/.test(c)){$('share').textContent='Enter a team code of at least 6 letters or numbers.';return}
+  if(!/^[a-z0-9]{4,}$/.test(c)){$('share').textContent='Enter a team code of at least 4 letters or numbers.';return}
   team=c;
   try{localStorage.setItem('team',team)}catch(e){}
   $('share').textContent='Please wait...';
