@@ -16,18 +16,33 @@ button{width:100%;margin-top:10px;padding:16px;font:700 1.05rem system-ui,sans-s
 .upload{display:block;text-align:center;padding:24px;margin-bottom:12px;border:1px solid #c9a86a;border-radius:16px;color:#e3c78f;font-weight:700}
 figure{margin:120px 0 0;padding:12px;background:#fff;border-radius:12px}
 svg{display:block;max-width:100%;height:auto;margin:auto}
+#code{width:100%;padding:14px;font:16px monospace;border-radius:12px;border:1px solid #c9a86a;background:#0f1218;color:#ece8df}
+button.plain{background:none;color:#e3c78f;border:1px solid #2a2f3b;font-size:.9rem;padding:10px}
 </style>
 </head>
 <body>
 <main>
 <h1>Shipment Barcodes</h1>
+<section id="setup" hidden>
+<p>Enter your team code, then tap your name.</p>
+<input id="code" placeholder="Team code (letters and numbers)" autocapitalize="none" autocomplete="off">
+<div id="who"></div>
+</section>
+<div id="app" hidden>
+<p id="hello"></p>
+<button id="change" class="plain">Not you? Change name</button>
 <p>Choose screenshots, or type tracking IDs, one on each line.</p>
 <input type="file" id="files" accept="image/*" multiple hidden>
 <label class="upload" for="files">📷 Tap to upload screenshots</label>
 <textarea id="ids" aria-label="Tracking IDs"></textarea>
 <button id="go">Create barcodes</button>
 <p id="msg" aria-live="polite"></p>
+<button id="send">Send barcodes</button>
+<button id="get">Retrieve barcodes</button>
+<div id="pick"></div>
+<p id="share" aria-live="polite"></p>
 <div id="out"></div>
+</div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
@@ -84,6 +99,69 @@ $('files').onchange=async e=>{
     e.target.disabled=false;e.target.value='';
   }
 };
+
+// Paste your Firebase Realtime Database address between the quotes (no / at the end)
+const DB='https://barcode-e465a-default-rtdb.firebaseio.com';
+const NAMES=['Guru','Dwarakesh','Mohan','Abdul','Suresh'];
+let me='',team='';
+try{me=localStorage.getItem('me')||'';team=localStorage.getItem('team')||''}catch(e){}
+function screen(){
+  const ok=NAMES.includes(me)&&team;
+  $('setup').hidden=!!ok;$('app').hidden=!ok;$('hello').textContent='You are '+me;
+}
+function nameButtons(box,names,click){
+  box.textContent='';
+  for(const n of names){
+    const b=document.createElement('button');b.textContent=n;b.onclick=()=>click(n);box.appendChild(b);
+  }
+}
+nameButtons($('who'),NAMES,n=>{
+  const c=$('code').value.trim().toLowerCase();
+  if(!/^[a-z0-9]{6,}$/.test(c)){$('code').value='';$('code').placeholder='At least 6 letters or numbers';return}
+  me=n;team=c;
+  try{localStorage.setItem('me',me);localStorage.setItem('team',team)}catch(e){}
+  screen();
+});
+$('change').onclick=()=>{me='';$('pick').textContent=$('share').textContent='';screen()};
+
+async function call(to,from,method='GET',body){
+  const r=await fetch(DB+'/boxes/'+team+'/'+to+'/'+from+'.json',{method,cache:'no-store',body:body&&JSON.stringify(body)});
+  if(!r.ok)throw new Error('Database error '+r.status);
+  return r.json();
+}
+function choose(question,action){
+  if(!DB){$('share').textContent='Sharing is not set up yet: the database address is missing.';return}
+  $('share').textContent=question;
+  nameButtons($('pick'),NAMES.filter(n=>n!==me),async n=>{
+    $('pick').textContent='';$('share').textContent='Please wait...';
+    $('send').disabled=$('get').disabled=true;
+    try{await action(n)}catch(e){$('share').textContent='Failed. '+e.message}
+    $('send').disabled=$('get').disabled=false;
+  });
+}
+$('send').onclick=()=>{
+  const ids=$('ids').value.split('\n').map(x=>x.trim()).filter(Boolean);
+  if(!ids.length){$('share').textContent='Add tracking IDs first.';return}
+  choose('Send to whom?',async to=>{
+    // keep anything already waiting that was not yet retrieved
+    const old=await call(to,me);
+    const all=[...new Set([...(old?old.ids:[]),...ids])];
+    await call(to,me,'PUT',{ids:all,left:2});
+    $('share').textContent=ids.length+' IDs sent to '+to+'.';
+  });
+};
+$('get').onclick=()=>choose('Retrieve from whom?',async from=>{
+  if(!window.JsBarcode)throw new Error('The barcode tool did not load. Reload the page.');
+  const box=await call(me,from);
+  if(!box){$('share').textContent='Nothing waiting from '+from+'.';return}
+  const left=box.left-1;
+  if(left>0)await call(me,from,'PUT',{ids:box.ids,left});
+  else await call(me,from,'DELETE');
+  $('ids').value=box.ids.join('\n');
+  $('go').onclick();
+  $('share').textContent=box.ids.length+' IDs from '+from+'. '+(left>0?'You can retrieve them 1 more time.':'Now deleted from storage.');
+});
+screen();
 </script>
 </body>
 </html>
